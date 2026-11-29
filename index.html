@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="杭州 CityWalk 智能路线规划器：带时间窗、预算与主题偏好的 POI 选点 + TSP 优化 + 多日行程排程，附算法可视化与面试讲解。">
+  <meta name="theme-color" content="#1d4ed8">
+  <title>杭州 CityWalk 规划器 · 路径优化实验室</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%234f46e5'/%3E%3Cpath d='M16 44 L26 24 L36 36 L48 16' stroke='white' stroke-width='5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+  <!-- 腾讯位置服务 GL JS：正式部署请按 README 申请自己的 Key 并替换下方占位符 -->
+  <script src="https://map.qq.com/api/gljs?v=1.exp&libraries=service&key=Please%20apply%20for%20your%20own%20key%20at%20Tencent%20Location%20Service%20Open%20Platform%20and%20replace%20this%20placeholder"></script>
+</head>
+<body>
+  <div class="ambient" aria-hidden="true"><span></span><span></span></div>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="#top"><span class="brand__mark">↗</span><span class="brand__text">杭州 <b>CityWalk Lab</b></span></a>
+      <nav class="nav" aria-label="导航">
+        <a href="#planner">规划器</a><a href="#map">地图</a><a href="#results">结果</a><a href="#interview">面试讲解</a>
+      </nav>
+      <button class="icon-btn" id="themeToggle" type="button" aria-label="切换主题" title="切换主题">
+        <svg class="icon icon--sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+        <svg class="icon icon--moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="container hero__inner">
+        <div>
+          <div class="badge"><span class="badge__dot"></span> 算法驱动的杭州城市漫步规划器</div>
+          <h1>把杭州漫步<br><span class="gradient">变成可优化的问题</span></h1>
+          <p class="hero__desc">33 个 POI、8 类主题、时间窗、门票预算、步行速度、多日切分——这不是一份静态攻略，而是一个把「选点 + 排序 + 排程」建模成组合优化问题的完整项目。</p>
+          <div class="hero__chips"><span>Haversine</span><span>Held-Karp DP</span><span>2-opt</span><span>Beam Search</span><span>时间窗</span><span>腾讯地图 GL</span></div>
+          <div class="hero__actions"><a class="btn btn--primary" href="#planner">开始规划 →</a><a class="btn btn--ghost" href="#interview">看算法讲解</a></div>
+        </div>
+        <div class="hero-visual" aria-hidden="true">
+          <canvas id="heroCanvas" width="520" height="340"></canvas>
+          <div class="hero-visual__label">Route topology / 示意视图</div>
+        </div>
+      </div>
+    </section>
+
+    <div class="container metric-strip" id="metricStrip"></div>
+
+    <section class="container section" id="planner">
+      <div class="section-head">
+        <div><span class="overline">PLANNER</span><h2>规划参数</h2></div>
+        <p>选主题预设或自定义 POI，调约束，然后跑优化器。</p>
+      </div>
+
+      <div class="planner-grid">
+        <div class="card panel">
+          <span class="overline">1 · 主题预设</span>
+          <div class="preset-grid" id="presetGrid"></div>
+          <span class="overline" style="margin-top:20px">2 · POI 筛选</span>
+          <div class="filter-bar" id="filterBar"></div>
+          <div class="poi-list" id="poiList"></div>
+          <div class="poi-actions">
+            <button class="btn btn--ghost btn--small" id="selectAll" type="button">全选当前</button>
+            <button class="btn btn--ghost btn--small" id="clearAll" type="button">清空</button>
+            <span id="selectedCount" class="selected-count">已选 0 个</span>
+          </div>
+        </div>
+
+        <div class="card panel">
+          <span class="overline">3 · 约束与偏好</span>
+          <div class="param-grid" id="paramGrid"></div>
+          <span class="overline" style="margin-top:20px">4 · 主题权重</span>
+          <div class="interest-grid" id="interestGrid"></div>
+          <div class="run-actions">
+            <button class="btn btn--primary" id="runBtn" type="button">优化路线</button>
+            <button class="btn btn--ghost" id="multiDayBtn" type="button">生成多日行程</button>
+            <button class="btn btn--ghost" id="saveBtn" type="button">保存方案</button>
+            <button class="btn btn--ghost" id="exportBtn" type="button">导出 GeoJSON</button>
+            <button class="btn btn--ghost" id="resetBtn" type="button">恢复默认</button>
+          </div>
+          <p class="panel-note" id="runStatus">等待运行。默认从龙翔桥地铁站 8:00 出发。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="container section" id="map">
+      <div class="section-head">
+        <div><span class="overline">MAP & TOPOLOGY</span><h2>地图与路线拓扑</h2></div>
+        <p>地图使用腾讯地图 GL JS；拓扑视图是抽象的节点连线示意，用于观察算法输出，不是地理地图。</p>
+      </div>
+      <div class="map-layout">
+        <div class="card map-card">
+          <div class="map-card__head"><span>腾讯地图 · 实际路线</span><span id="mapStatus">地图初始化中…</span></div>
+          <div id="mapContainer"></div>
+          <div class="map-key-notice" id="mapKeyNotice" hidden>
+            <strong>地图 Key 未配置</strong>
+            <span>正式部署需要申请腾讯位置服务 Key 并替换 <code>index.html</code> 中的占位符；右侧拓扑视图仍可完整演示算法。</span>
+          </div>
+        </div>
+        <div class="card topo-card">
+          <div class="map-card__head"><span>路线拓扑视图</span><span>非地图 · 仅示意</span></div>
+          <canvas id="topoCanvas" width="640" height="420"></canvas>
+          <div class="topo-legend" id="topoLegend"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="container section section--tint" id="results">
+      <div class="section-head">
+        <div><span class="overline">RESULTS</span><h2>优化结果</h2></div>
+        <p>路线、时间轴、算法对照与 Pareto 前沿。</p>
+      </div>
+      <div class="result-layout">
+        <div class="card panel">
+          <span class="overline">推荐路线</span>
+          <div id="routeSummary" class="route-summary"></div>
+          <ol class="route-timeline" id="routeTimeline"></ol>
+        </div>
+        <div class="card panel">
+          <span class="overline">算法对照</span>
+          <div class="algo-compare" id="algoCompare"></div>
+          <div class="chart-box"><span class="overline">Pareto 前沿：距离 vs 价值</span><canvas id="paretoCanvas" width="520" height="260"></canvas></div>
+          <div class="chart-box"><span class="overline">主题价值分布</span><canvas id="radarCanvas" width="520" height="260"></canvas></div>
+        </div>
+      </div>
+      <div class="card panel multi-day" id="multiDayPanel" hidden>
+        <span class="overline">多日行程</span>
+        <div class="day-tabs" id="dayTabs"></div>
+        <div id="dayDetail"></div>
+      </div>
+    </section>
+
+    <section class="container section" id="interview">
+      <div class="section-head">
+        <div><span class="overline">INTERVIEW READY</span><h2>面试可以讲什么</h2></div>
+        <p>从建模、算法到工程取舍，这个项目有完整的技术叙事。</p>
+      </div>
+      <div class="interview-grid">
+        <article class="card interview-card"><span class="step-num">01</span><h3>问题建模</h3><p>把 citywalk 抽象为带约束的图问题：节点是 POI，边权是步行距离；目标函数同时考虑主题价值、距离、时间成本与预算惩罚。时间窗来自开放时间，属于 VRPTW 的简化变体。</p></article>
+        <article class="card interview-card"><span class="step-num">02</span><h3>距离计算</h3><p>使用 Haversine 公式计算球面大圆距离，再乘绕行系数（1.32，山地/湿地加 0.12）估算实际步行距离。避免直接调用外部路径 API，保证离线可运行。</p></article>
+        <article class="card interview-card"><span class="step-num">03</span><h3>精确解与近似解</h3><p>小规模用 Held-Karp 状态压缩 DP，复杂度 O(2ⁿ·n²)；大规模用最近邻构造初始解 + 2-opt 局部搜索。项目中同时跑两套并展示差距，体现对复杂度边界的理解。</p></article>
+        <article class="card interview-card"><span class="step-num">04</span><h3>Beam Search 选点</h3><p>用户勾选的 POI 未必都能塞进一天。以状态 (已访问集合, 当前节点, 时间, 花费, 价值) 做宽度受限搜索，按 (mask,last) 分桶剪枝，在多项式时间内完成选点与排序的联合优化。</p></article>
+        <article class="card interview-card"><span class="step-num">05</span><h3>排程与时间窗</h3><p>顺序确定后按开门时间插入等待，检查是否超过闭馆与结束时间。这是典型的 scheduling with time windows；代码里把不可行状态直接剪掉，而不是事后惩罚。</p></article>
+        <article class="card interview-card"><span class="step-num">06</span><h3>工程实现</h3><p>零依赖静态站点，Canvas 手绘拓扑/Pareto/雷达图，localStorage 保存方案，GeoJSON 导出。地图 SDK 使用合规服务商，Key 仅以占位符出现，前端不泄露凭据。</p></article>
+      </div>
+      <div class="card complexity-card">
+        <span class="overline">复杂度对照</span>
+        <div class="table-card" id="complexityTable"></div>
+      </div>
+    </section>
+
+    <section class="container section" id="about">
+      <div class="card sources-card">
+        <span class="overline">数据与合规说明</span>
+        <p id="sourceNote"></p>
+        <p class="disclaimer">本页面为算法演示项目，不构成出行承诺。开放时间、门票与地图数据请以官方最新信息为准；地图服务遵循国家测绘与地图管理相关规定。</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer"><div class="container"><span>Hangzhou CityWalk Lab · 原生 HTML / CSS / JavaScript，无构建步骤。</span><a href="#top">回到顶部 ↑</a></div></footer>
+
+  <script src="js/data.js"></script>
+  <script src="js/optimizer.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

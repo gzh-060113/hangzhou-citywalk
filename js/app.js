@@ -303,16 +303,6 @@
       <ol class="route-timeline">${m.schedule.map((s, i) => `<li><b>${i + 1}. ${esc(s.name)}</b><span>${fmtTime(s.arrive)} – ${fmtTime(s.leave)}</span></li>`).join("")}</ol>`;
   }
 
-  function renderComplexity() {
-    $("complexityTable").innerHTML = `<table><thead><tr><th>模块</th><th>时间复杂度</th><th>空间复杂度</th><th>适用规模</th></tr></thead><tbody>
-      <tr><td>Haversine + 建图</td><td>O(n²)</td><td>O(n²)</td><td>任意</td></tr>
-      <tr><td>Held-Karp DP</td><td>O(2ⁿ·n²)</td><td>O(2ⁿ·n)</td><td>n ≤ 14</td></tr>
-      <tr><td>最近邻 + 2-opt</td><td>O(n²) ~ O(n³)</td><td>O(n)</td><td>n ≤ 100</td></tr>
-      <tr><td>Beam Search</td><td>O(W·2ⁿ·n²) 上界，实际受剪枝约束</td><td>O(W·2ⁿ·n)</td><td>n ≤ 33（受时间窗 prune）</td></tr>
-      <tr><td>多日切分</td><td>O(n²)</td><td>O(n)</td><td>任意</td></tr>
-    </tbody></table>`;
-  }
-
   function run() {
     const pois = Array.from(state.selected).map(byId).filter(Boolean);
     if (pois.length < 2) { $("runStatus").textContent = "至少选择 2 个 POI。"; return; }
@@ -367,7 +357,6 @@
   renderFilters();
   renderPoiList();
   renderParams();
-  renderComplexity();
   $("sourceNote").textContent = D.sourceNote;
   drawHero();
   initMap();

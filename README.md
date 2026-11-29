@@ -61,7 +61,7 @@ python -m http.server 8000
 - **时间窗**：按开放时间插入等待，超时状态直接剪枝。
 - **精确解**：Held-Karp DP，适合 ≤14 个点的精确最短路径。
 - **启发式**：Beam Search 按 `(mask, last)` 分桶保留高分状态；最近邻 + 2-opt 用于对照。
-- **复杂度**：见页面「面试可以讲什么」板块中的复杂度对照表。
+- **复杂度**：Haversine 建图为 O(n²)，Held-Karp DP 为 O(2ⁿ·n²)，最近邻 + 2-opt 为 O(n²)~O(n³)，Beam Search 受剪枝约束。
 
 ## 数据与合规
 
